@@ -43,14 +43,14 @@ R=$(suivi "$PI")
 T=$(tache "$PI"); echo "  tâche : $(curl -s "$ORCH/engine-rest/task/$T" | field "['name']") (groupe commerciaux)"
 [ "$(curl -s "$API/commandes" | python3 -c "import sys,json; print(sum(1 for c in json.load(sys.stdin) if c['client']['email']=='youssef@insat.tn'))")" = "0" ] \
   && ok "aucune commande créée avant la décision" || ko "commande créée trop tôt"
-[ "$(completer "$T" true "Client fidèle")" = "204" ] && ok "tâche complétée : approuvée" || ko "complétion"
+[ "$(completer "$T" true 'Client fid\u00e8le')" = "204" ] && ok "tâche complétée : approuvée" || ko "complétion"
 R=$(suivi "$PI" 2); echo "  étapes : $(field "['etapes']" <<<"$R")"
 [ "$(field "['etat']" <<<"$R")" = "COMPLETED" ] && [ "$(field "['variables']['statutCommande']" <<<"$R")" = "VALIDEE" ] \
   && ok "commande #$(field "['variables']['commandeId']" <<<"$R") enregistrée et validée" || ko "issue"
 
 echo; echo "Scénario 3 — grosse commande refusée"
 PI=$(demarrer "Test Refus" "refus@insat.tn" 1 2 | field "['processInstanceId']")
-sleep 1; completer "$(tache "$PI")" false "Plafond client dépassé" >/dev/null
+sleep 1; completer "$(tache "$PI")" false 'Plafond client d\u00e9pass\u00e9' >/dev/null
 R=$(suivi "$PI"); echo "  étapes : $(field "['etapes']" <<<"$R")"
 [ "$(field "['variables']['issue']" <<<"$R")" = "REFUS" ] && [ "$(field "['variables'].get('commandeId')" <<<"$R")" = "None" ] \
   && ok "refus notifié, aucune commande créée dans UniShop" || ko "refus"
