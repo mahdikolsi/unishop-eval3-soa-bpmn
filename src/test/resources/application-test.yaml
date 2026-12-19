@@ -1,0 +1,9 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:camunda-test;DB_CLOSE_DELAY=-1
+camunda:
+  bpm:
+    job-execution:
+      enabled: false   # les jobs (tâche asynchrone, timer) sont exécutés explicitement par les tests
+    webapp:
+      index-redirect-enabled: false

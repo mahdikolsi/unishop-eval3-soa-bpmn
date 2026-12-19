@@ -1,0 +1,39 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: unishop-orchestrateur
+  datasource:
+    url: jdbc:h2:file:./camunda-h2-database;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password: ""
+  h2:
+    console:
+      enabled: true
+
+camunda:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+      first-name: Demo
+    filter:
+      create: Toutes les tâches
+    generic-properties:
+      properties:
+        historyTimeToLive: P30D
+    job-execution:
+      enabled: true
+
+# Fournisseur de services : l'API REST UniShop de l'évaluation 2
+unishop:
+  api:
+    base-url: ${UNISHOP_API_URL:http://localhost:8080/UniShop/api}
+    timeout: 5s
+  # Règle métier : au-delà de ce montant (TND), une validation humaine est requise
+  seuil-validation: 500
+
+logging:
+  level:
+    tn.unishop: INFO

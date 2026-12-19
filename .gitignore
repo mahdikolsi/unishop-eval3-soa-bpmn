@@ -1,0 +1,6 @@
+target/
+camunda-h2-database*
+*.log
+!preuves/logs/*.log
+.idea/
+*.iml

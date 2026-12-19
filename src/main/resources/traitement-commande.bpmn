@@ -1,0 +1,304 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:modeler="http://camunda.org/schema/modeler/1.0"
+                  id="Definitions_UniShop" targetNamespace="http://unishop.tn/bpmn"
+                  exporter="Camunda Modeler" exporterVersion="5.30.0"
+                  modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
+  <bpmn:collaboration id="Collaboration_UniShop">
+    <bpmn:participant id="Participant_UniShop" name="UniShop — traitement d'une commande" processRef="traitement-commande" />
+  </bpmn:collaboration>
+  <bpmn:error id="Error_ProduitIntrouvable" name="Produit introuvable" errorCode="PRODUIT_INTROUVABLE" />
+  <bpmn:error id="Error_StockInsuffisant" name="Stock insuffisant" errorCode="STOCK_INSUFFISANT" />
+  <bpmn:process id="traitement-commande" name="Traitement d'une commande UniShop" isExecutable="true" camunda:historyTimeToLive="30" camunda:versionTag="3.0">
+    <bpmn:laneSet id="LaneSet_1">
+      <bpmn:lane id="Lane_Systeme" name="Orchestrateur (services UniShop)">
+        <bpmn:flowNodeRef>Start_Demande</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ConsulterProduit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_VerifierStock</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Stock</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Montant</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Fusion</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Enregistrer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Confirmer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_NotifierConfirmation</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Confirmee</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Boundary_ProduitIntrouvable</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_NotifierProduitIntrouvable</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Rejetee</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_NotifierRupture</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Rupture</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Boundary_StockModifie</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_NotifierRuptureCreation</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_RuptureCreation</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Commercial" name="Service commercial">
+        <bpmn:flowNodeRef>UserTask_Valider</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Boundary_Delai</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Approuvee</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_NotifierRefus</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Refusee</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_NotifierDelai</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Delai</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_Demande" name="Demande de commande reçue" camunda:initiator="demandeur">
+      <bpmn:extensionElements>
+        <camunda:formData>
+          <camunda:formField id="nomClient" label="Nom du client" type="string">
+            <camunda:validation><camunda:constraint name="required" /><camunda:constraint name="maxlength" config="120" /></camunda:validation>
+          </camunda:formField>
+          <camunda:formField id="emailClient" label="E-mail du client" type="string">
+            <camunda:validation><camunda:constraint name="required" /></camunda:validation>
+          </camunda:formField>
+          <camunda:formField id="produitId" label="Identifiant du produit" type="long" defaultValue="1">
+            <camunda:validation><camunda:constraint name="required" /><camunda:constraint name="min" config="1" /></camunda:validation>
+          </camunda:formField>
+          <camunda:formField id="quantite" label="Quantité" type="long" defaultValue="1">
+            <camunda:validation><camunda:constraint name="required" /><camunda:constraint name="min" config="1" /></camunda:validation>
+          </camunda:formField>
+        </camunda:formData>
+      </bpmn:extensionElements>
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Task_ConsulterProduit" name="Consulter le produit" camunda:delegateExpression="${consulterProduitDelegate}">
+      <bpmn:documentation>Service UniShop : GET /api/produits/{produitId}</bpmn:documentation>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_VerifierStock" name="Vérifier la disponibilité du stock" camunda:delegateExpression="${verifierStockDelegate}">
+      <bpmn:documentation>Service UniShop : GET /api/produits/{produitId}/disponibilite?quantite={quantite}</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_Stock" name="Stock suffisant ?">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_StockOui</bpmn:outgoing>
+      <bpmn:outgoing>Flow_StockNon</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_Montant" name="Montant supérieur au seuil ?">
+      <bpmn:incoming>Flow_StockOui</bpmn:incoming>
+      <bpmn:outgoing>Flow_MontantFaible</bpmn:outgoing>
+      <bpmn:outgoing>Flow_MontantEleve</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_Fusion">
+      <bpmn:incoming>Flow_MontantFaible</bpmn:incoming>
+      <bpmn:incoming>Flow_Approuvee</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="UserTask_Valider" name="Valider la commande" camunda:candidateGroups="commerciaux" camunda:dueDate="${dateTime().plusDays(2).toDate()}">
+      <bpmn:documentation>Validation humaine des commandes dont le montant dépasse le seuil (application.yaml : unishop.seuil-validation)</bpmn:documentation>
+      <bpmn:extensionElements>
+        <camunda:formData>
+          <camunda:formField id="resumeDemande" label="Demande" type="string">
+            <camunda:validation><camunda:constraint name="readonly" /></camunda:validation>
+          </camunda:formField>
+          <camunda:formField id="approuvee" label="Approuver la commande ?" type="boolean" defaultValue="true" />
+          <camunda:formField id="commentaire" label="Commentaire" type="string" />
+        </camunda:formData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_MontantEleve</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Approuvee" name="Approuvée ?">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_Approuvee</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Refusee</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_Enregistrer" name="Enregistrer la commande" camunda:delegateExpression="${enregistrerCommandeDelegate}">
+      <bpmn:documentation>Service UniShop : POST /api/commandes (transaction : client + commande + lignes + stock)</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_Confirmer" name="Confirmer la commande" camunda:delegateExpression="${confirmerCommandeDelegate}" camunda:asyncBefore="true">
+      <bpmn:documentation>Service UniShop : PUT /api/commandes/{commandeId}/statut VALIDEE. Asynchrone + 3 rejeux (opération idempotente).</bpmn:documentation>
+      <bpmn:extensionElements>
+        <camunda:failedJobRetryTimeCycle>R3/PT10S</camunda:failedJobRetryTimeCycle>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_NotifierConfirmation" name="Notifier le client (confirmation)" camunda:delegateExpression="${notifierClientDelegate}">
+      <bpmn:documentation>Notification client de type CONFIRMATION</bpmn:documentation>
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="typeNotification">CONFIRMATION</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Confirmee" name="Commande confirmée">
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Task_NotifierProduitIntrouvable" name="Notifier : produit introuvable" camunda:delegateExpression="${notifierClientDelegate}">
+      <bpmn:documentation>Notification client de type PRODUIT_INTROUVABLE</bpmn:documentation>
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="typeNotification">PRODUIT_INTROUVABLE</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Rejetee" name="Demande rejetée">
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Task_NotifierRupture" name="Notifier : rupture de stock" camunda:delegateExpression="${notifierClientDelegate}">
+      <bpmn:documentation>Notification client de type RUPTURE_STOCK</bpmn:documentation>
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="typeNotification">RUPTURE_STOCK</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_StockNon</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Rupture" name="Rupture de stock">
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Task_NotifierRuptureCreation" name="Notifier : stock épuisé entre-temps" camunda:delegateExpression="${notifierClientDelegate}">
+      <bpmn:documentation>Notification client de type RUPTURE_STOCK</bpmn:documentation>
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="typeNotification">RUPTURE_STOCK</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_RuptureCreation" name="Rupture de stock">
+      <bpmn:incoming>Flow_14</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Task_NotifierRefus" name="Notifier : commande refusée" camunda:delegateExpression="${notifierClientDelegate}">
+      <bpmn:documentation>Notification client de type REFUS</bpmn:documentation>
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="typeNotification">REFUS</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Refusee</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Refusee" name="Commande refusée">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Task_NotifierDelai" name="Notifier : délai dépassé" camunda:delegateExpression="${notifierClientDelegate}">
+      <bpmn:documentation>Notification client de type DELAI_DEPASSE</bpmn:documentation>
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="typeNotification">DELAI_DEPASSE</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_15</bpmn:incoming>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Delai" name="Demande expirée">
+      <bpmn:incoming>Flow_16</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:boundaryEvent id="Boundary_ProduitIntrouvable" name="Produit introuvable" attachedToRef="Task_ConsulterProduit">
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+      <bpmn:errorEventDefinition errorRef="Error_ProduitIntrouvable" />
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="Boundary_StockModifie" name="Stock insuffisant" attachedToRef="Task_Enregistrer">
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+      <bpmn:errorEventDefinition errorRef="Error_StockInsuffisant" />
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="Boundary_Delai" name="2 jours" attachedToRef="UserTask_Valider">
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+      <bpmn:timerEventDefinition><bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P2D</bpmn:timeDuration></bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Start_Demande" targetRef="Task_ConsulterProduit" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_ConsulterProduit" targetRef="Task_VerifierStock" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_VerifierStock" targetRef="Gateway_Stock" />
+    <bpmn:sequenceFlow id="Flow_StockOui" name="Oui" sourceRef="Gateway_Stock" targetRef="Gateway_Montant">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${stockDisponible}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_StockNon" name="Non" sourceRef="Gateway_Stock" targetRef="Task_NotifierRupture">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!stockDisponible}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_MontantFaible" name="≤ seuil" sourceRef="Gateway_Montant" targetRef="Gateway_Fusion">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${montantEstime &lt;= seuilValidation}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_MontantEleve" name="> seuil" sourceRef="Gateway_Montant" targetRef="UserTask_Valider">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${montantEstime &gt; seuilValidation}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="UserTask_Valider" targetRef="Gateway_Approuvee" />
+    <bpmn:sequenceFlow id="Flow_Approuvee" name="Oui" sourceRef="Gateway_Approuvee" targetRef="Gateway_Fusion">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approuvee}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Refusee" name="Non" sourceRef="Gateway_Approuvee" targetRef="Task_NotifierRefus">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!approuvee}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Task_NotifierRefus" targetRef="End_Refusee" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Gateway_Fusion" targetRef="Task_Enregistrer" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Task_Enregistrer" targetRef="Task_Confirmer" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Task_Confirmer" targetRef="Task_NotifierConfirmation" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Task_NotifierConfirmation" targetRef="End_Confirmee" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Boundary_ProduitIntrouvable" targetRef="Task_NotifierProduitIntrouvable" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Task_NotifierProduitIntrouvable" targetRef="End_Rejetee" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Task_NotifierRupture" targetRef="End_Rupture" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="Boundary_StockModifie" targetRef="Task_NotifierRuptureCreation" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Task_NotifierRuptureCreation" targetRef="End_RuptureCreation" />
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="Boundary_Delai" targetRef="Task_NotifierDelai" />
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="Task_NotifierDelai" targetRef="End_Delai" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_UniShop">
+      <bpmndi:BPMNShape id="Participant_1_di" bpmnElement="Participant_UniShop" isHorizontal="true"><dc:Bounds x="120" y="60" width="1380" height="660" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Systeme_di" bpmnElement="Lane_Systeme" isHorizontal="true"><dc:Bounds x="150" y="60" width="1350" height="400" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Commercial_di" bpmnElement="Lane_Commercial" isHorizontal="true"><dc:Bounds x="150" y="460" width="1350" height="260" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_Demande_di" bpmnElement="Start_Demande"><dc:Bounds x="180" y="182" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="158" y="148" width="80" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ConsulterProduit_di" bpmnElement="Task_ConsulterProduit"><dc:Bounds x="260" y="160" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_VerifierStock_di" bpmnElement="Task_VerifierStock"><dc:Bounds x="410" y="160" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Stock_di" bpmnElement="Gateway_Stock" isMarkerVisible="true"><dc:Bounds x="560" y="175" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="535" y="145" width="80" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Montant_di" bpmnElement="Gateway_Montant" isMarkerVisible="true"><dc:Bounds x="660" y="175" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="635" y="145" width="80" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Fusion_di" bpmnElement="Gateway_Fusion" isMarkerVisible="true"><dc:Bounds x="900" y="175" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Enregistrer_di" bpmnElement="Task_Enregistrer"><dc:Bounds x="990" y="160" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Confirmer_di" bpmnElement="Task_Confirmer"><dc:Bounds x="1140" y="160" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_NotifierConfirmation_di" bpmnElement="Task_NotifierConfirmation"><dc:Bounds x="1290" y="160" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Confirmee_di" bpmnElement="End_Confirmee"><dc:Bounds x="1440" y="182" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1420" y="222" width="80" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Boundary_ProduitIntrouvable_di" bpmnElement="Boundary_ProduitIntrouvable"><dc:Bounds x="292" y="222" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="322" y="254" width="80" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_NotifierProduitIntrouvable_di" bpmnElement="Task_NotifierProduitIntrouvable"><dc:Bounds x="260" y="290" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Rejetee_di" bpmnElement="End_Rejetee"><dc:Bounds x="292" y="400" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="272" y="440" width="80" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_NotifierRupture_di" bpmnElement="Task_NotifierRupture"><dc:Bounds x="535" y="290" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Rupture_di" bpmnElement="End_Rupture"><dc:Bounds x="567" y="400" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="547" y="440" width="80" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Boundary_StockModifie_di" bpmnElement="Boundary_StockModifie"><dc:Bounds x="1022" y="222" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1052" y="254" width="80" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_NotifierRuptureCreation_di" bpmnElement="Task_NotifierRuptureCreation"><dc:Bounds x="990" y="290" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_RuptureCreation_di" bpmnElement="End_RuptureCreation"><dc:Bounds x="1022" y="400" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1002" y="440" width="80" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_Valider_di" bpmnElement="UserTask_Valider"><dc:Bounds x="635" y="490" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Boundary_Delai_di" bpmnElement="Boundary_Delai"><dc:Bounds x="667" y="552" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="697" y="584" width="80" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Approuvee_di" bpmnElement="Gateway_Approuvee" isMarkerVisible="true"><dc:Bounds x="800" y="505" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="785" y="559" width="80" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_NotifierRefus_di" bpmnElement="Task_NotifierRefus"><dc:Bounds x="900" y="490" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Refusee_di" bpmnElement="End_Refusee"><dc:Bounds x="1050" y="512" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1030" y="552" width="80" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_NotifierDelai_di" bpmnElement="Task_NotifierDelai"><dc:Bounds x="635" y="620" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Delai_di" bpmnElement="End_Delai"><dc:Bounds x="785" y="642" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="765" y="682" width="80" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1"><di:waypoint x="216" y="200" /><di:waypoint x="260" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2"><di:waypoint x="360" y="200" /><di:waypoint x="410" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3"><di:waypoint x="510" y="200" /><di:waypoint x="560" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_StockOui_di" bpmnElement="Flow_StockOui"><di:waypoint x="610" y="200" /><di:waypoint x="660" y="200" /><bpmndi:BPMNLabel><dc:Bounds x="616" y="180" width="50" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_StockNon_di" bpmnElement="Flow_StockNon"><di:waypoint x="585" y="225" /><di:waypoint x="585" y="290" /><bpmndi:BPMNLabel><dc:Bounds x="591" y="229" width="50" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_MontantFaible_di" bpmnElement="Flow_MontantFaible"><di:waypoint x="710" y="200" /><di:waypoint x="900" y="200" /><bpmndi:BPMNLabel><dc:Bounds x="716" y="180" width="50" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_MontantEleve_di" bpmnElement="Flow_MontantEleve"><di:waypoint x="685" y="225" /><di:waypoint x="685" y="490" /><bpmndi:BPMNLabel><dc:Bounds x="691" y="229" width="50" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4"><di:waypoint x="735" y="530" /><di:waypoint x="800" y="530" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Approuvee_di" bpmnElement="Flow_Approuvee"><di:waypoint x="825" y="505" /><di:waypoint x="825" y="440" /><di:waypoint x="925" y="440" /><di:waypoint x="925" y="225" /><bpmndi:BPMNLabel><dc:Bounds x="791" y="459" width="24" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Refusee_di" bpmnElement="Flow_Refusee"><di:waypoint x="850" y="530" /><di:waypoint x="900" y="530" /><bpmndi:BPMNLabel><dc:Bounds x="856" y="510" width="50" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5"><di:waypoint x="1000" y="530" /><di:waypoint x="1050" y="530" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6"><di:waypoint x="950" y="200" /><di:waypoint x="990" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7"><di:waypoint x="1090" y="200" /><di:waypoint x="1140" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8"><di:waypoint x="1240" y="200" /><di:waypoint x="1290" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9"><di:waypoint x="1390" y="200" /><di:waypoint x="1440" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10"><di:waypoint x="310" y="258" /><di:waypoint x="310" y="290" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11"><di:waypoint x="310" y="370" /><di:waypoint x="310" y="400" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12"><di:waypoint x="585" y="370" /><di:waypoint x="585" y="400" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13"><di:waypoint x="1040" y="258" /><di:waypoint x="1040" y="290" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14"><di:waypoint x="1040" y="370" /><di:waypoint x="1040" y="400" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15"><di:waypoint x="685" y="588" /><di:waypoint x="685" y="620" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16"><di:waypoint x="735" y="660" /><di:waypoint x="785" y="660" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

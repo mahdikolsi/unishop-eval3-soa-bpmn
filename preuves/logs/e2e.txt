@@ -1,0 +1,45 @@
+Orchestrateur : http://localhost:8090   ·   Service UniShop : http://localhost:8080/UniShop/api
+
+Scénario 1 — petite commande (2 x Souris = 99,80 TND < seuil 500) : traitement automatique
+  étapes : ['Demande de commande reçue', 'Consulter le produit', 'Vérifier la disponibilité du stock', 'Stock suffisant ?', 'Montant supérieur au seuil ?', 'Enregistrer la commande', 'Confirmer la commande', 'Notifier le client (confirmation)', 'Commande confirmée']
+  [32m[OK][0m instance terminée
+  [32m[OK][0m commande UniShop #1 au statut VALIDEE
+  [32m[OK][0m stock UniShop 40 -> 38
+  [32m[OK][0m clé métier CMD-1
+
+Scénario 2 — grosse commande (1 x Ordinateur = 1899 TND) : validation par le service commercial
+  [32m[OK][0m instance en attente de la tâche humaine
+  tâche : Valider la commande (groupe commerciaux)
+  [32m[OK][0m aucune commande créée avant la décision
+  [32m[OK][0m tâche complétée : approuvée
+  étapes : ['Demande de commande reçue', 'Consulter le produit', 'Vérifier la disponibilité du stock', 'Stock suffisant ?', 'Montant supérieur au seuil ?', 'Valider la commande', 'Approuvée ?', 'Enregistrer la commande', 'Confirmer la commande', 'Notifier le client (confirmation)', 'Commande confirmée']
+  [32m[OK][0m commande #2 enregistrée et validée
+
+Scénario 3 — grosse commande refusée
+  étapes : ['Demande de commande reçue', 'Consulter le produit', 'Vérifier la disponibilité du stock', 'Stock suffisant ?', 'Montant supérieur au seuil ?', 'Valider la commande', 'Approuvée ?', 'Notifier : commande refusée', 'Commande refusée']
+  [32m[OK][0m refus notifié, aucune commande créée dans UniShop
+
+Scénario 4 — rupture de stock (100 x Casque audio, stock 18)
+  étapes : ['Demande de commande reçue', 'Consulter le produit', 'Vérifier la disponibilité du stock', 'Stock suffisant ?', 'Notifier : rupture de stock', 'Rupture de stock']
+  [32m[OK][0m branche « Non » de la passerelle Stock suffisant ?
+  [32m[OK][0m stock inchangé (18)
+
+Scénario 5 — produit inexistant (id 999) : erreur BPMN PRODUIT_INTROUVABLE (HTTP 404 du service)
+  étapes : ['Demande de commande reçue', 'Consulter le produit', 'Produit introuvable', 'Notifier : produit introuvable', 'Demande rejetée']
+  [32m[OK][0m événement d'erreur intermédiaire déclenché
+
+Notifications envoyées (service simulé) :
+  - PRODUIT_INTROUVABLE  p@insat.tn         Bonjour Test Produit, le produit demandé n'existe pas dans notre catalogue.
+  - RUPTURE_STOCK        stock@insat.tn     Bonjour Test Stock, Casque audio n'est pas disponible en quantité suffisante. Votre demand
+  - REFUS                refus@insat.tn     Bonjour Test Refus, votre demande (Ordinateur portable) a été refusée par notre service co
+  - CONFIRMATION         youssef@insat.tn   Bonjour Youssef Trabelsi, votre commande #2 (1 x Ordinateur portable, 1899.0 TND) est conf
+  - CONFIRMATION         amira@insat.tn     Bonjour Amira Ben Salah, votre commande #1 (2 x Souris sans fil, 99.8 TND) est confirmée.
+
+Historique du moteur (Cockpit) :
+  - 0816c90c COMPLETED  CMD-1    
+  - 09a57f90 COMPLETED  CMD-2    
+  - 0bcd8ff1 COMPLETED  -        
+  - 0d28b354 COMPLETED  -        
+  - 0ddd0f59 COMPLETED  -        
+
+Résultat : 12 réussis, 0 échoués
