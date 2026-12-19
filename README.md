@@ -1,5 +1,7 @@
 # Évaluation 3 — Architecture SOA : orchestration BPMN 2.0 des services UniShop
 
+**Auteur :** Kolsi Mahdi — DS Architecture logicielle, application UniShop
+
 L'API REST de l'évaluation 2 devient un **fournisseur de services**. Un **orchestrateur Camunda 7.24** embarqué dans
 Spring Boot 3.5 (approche du support DZone) exécute le processus métier `traitement-commande`. Ce processus consomme les
 services UniShop et coordonne systèmes et acteurs humains (approche du TP2 INSAT : tâches de service, tâche utilisateur, formulaires, Cockpit/Tasklist).
