@@ -42,4 +42,4 @@ java -jar target/unishop-orchestrateur-3.0.0.jar      # UNISHOP_API_URL pour cha
 ## Tests
 * `mvn test` : 8 scénarios (chaque chemin du diagramme, ordre des appels, aucune commande créée avant décision, timer, rejeux → incident → reprise sans recréer la commande).
 * `tests/e2e.sh` : 5 scénarios réels orchestrateur → Tomcat → MySQL, **12/12**.
-* Preuves : `preuves/*.png`, `preuves/logs/`.
+* Preuves : `preuves/*.jpg` (captures prises sur mon PC Windows, machine MAHDI), `preuves/logs/`.
